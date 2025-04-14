@@ -6,7 +6,7 @@ The labs in this repository require the use of a virtual environment to be activ
 requirements for the corresponding lab:
 
 1) source env/bin/activate
-2) pip install -r <<insert Lab repo here>>/requirements.txt
+2) pip install -r << insert Lab repo here >>/requirements.txt
 <br>
 
 ## LLMs Lab 03 - Tweet Processing
