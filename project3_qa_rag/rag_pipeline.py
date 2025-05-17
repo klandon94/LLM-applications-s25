@@ -181,42 +181,82 @@ def is_safe(client, user_input: str) -> bool:
         return False
 
 
+def get_bot_response(client, user_input: str, conv_hist: list) -> str:
+    """Returns chatbot response"""
+    try:
+        conv_hist.append({"role": "user", "content": user_input})
+
+        completion = client.chat.completions.create(
+            model=MODEL,
+            messages=conv_hist,
+        )
+        bot_response = completion.choices[0].message.content
+        conv_hist.append({"role": "assistant", "content": bot_response})
+
+        return bot_response
+
+    except Exception as e:
+        return f'Error: {e}'
+
+
 def main():
+    """
+    Main Streamlit app function handling UI, vector search, prompting, and response rendering.
+    Also handles the creation of the Chroma persistent vector DB collection
+    """
+    st.set_page_config(page_title="NFL Rulebook Q&A", layout="centered")
+    st.title("🏈 NFL Rulebook Q&A (RAG App)")
+
+    if "messages" not in st.session_state:
+        st.session_state.messages = [{'role': 'system', 'content': SYSTEM_PROMPT}]
+
     try:
         collection = chroma_client.get_collection(name="nfl_rules_collection", embedding_function=openai_ef)
         print("Collection already exists. No data was reloaded.")
 
-        results = collection.query(
-            query_texts=["What happens when a team commits a penalty during a fumble?"],
-            n_results=2
-        )
-        # View top results
-        for doc, meta in zip(results['documents'][0], results['metadatas'][0]):
-            print(f"\nSource: {meta['source']}")
-            print(f"Section: {meta['section']}")
-            print(f"Article: {meta['article']}")
-            print(f"Chunk:\n{doc[:500]}...")
+        # NOTE: Testing getting top-k results
+        # results = collection.query(
+        #     query_texts=["What happens when a team commits a penalty during a fumble?"],
+        #     n_results=2
+        # )
+        # # View top results
+        # for doc, meta in zip(results['documents'][0], results['metadatas'][0]):
+        #     print(f"\nSource: {meta['source']}")
+        #     print(f"Section: {meta['section']}")
+        #     print(f"Article: {meta['article']}")
+        #     print(f"Chunk:\n{doc[:500]}...")
     except:
-        print("Creating collection and embedding documents...")
-        collection = chroma_client.create_collection(name='nfl_rules_collection', embedding_function=openai_ef)
+        with st.spinner("Creating collection and embedding documents..."):
+            collection = chroma_client.create_collection(name='nfl_rules_collection', embedding_function=openai_ef)
 
-        docs = load_all_pdfs(PDF_SOURCE)
-        chunks = chunk_documents(docs)
-        add_content_to_collection(collection, chunks)
+            docs = load_all_pdfs(PDF_SOURCE)
+            chunks = chunk_documents(docs)
+            add_content_to_collection(collection, chunks)
 
-        print(f"Loaded {len(docs)} pdf documents and stored {len(chunks)} chunks.")
+        st.success(f"Loaded {len(docs)} pdf documents and stored {len(chunks)} chunks.")
 
-        print("\n--- First 5 sample chunks ---")
-        for i, chunk in enumerate(chunks[:5]):
-            print(f"\nChunk {i + 1}")
-            # Shows how the ID is structured within chroma (cannot access using any keys)
-            print(f"ID: {chunk['metadata']['source']}_{chunk['metadata'].get('section', 'no_section')}_{(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
-            print("-" * 40)
-            print(f"Source: {chunk['metadata']['source']}")
-            print(f"Section: {chunk['metadata']['section']}")
-            print(f"Article: {chunk['metadata']['article']}")
-            print(f"Chunk ID: {chunk['metadata']['chunk_id']}")
-            print(f"Text:\n{chunk['text']}...")
+    for msg in st.session_state.messages:
+        if msg["role"] != "system":
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
+    user_input = st.chat_input("Ask a question about NFL rules:")
+    if user_input and is_safe(ai_client, user_input):
+        st.chat_message("user").markdown(user_input)
+        response = get_bot_response(ai_client, user_input, st.session_state.messages)
+        st.chat_message("assistant").markdown(response)
+
+        # print("\n--- First 5 sample chunks ---")
+        # for i, chunk in enumerate(chunks[:5]):
+        #     print(f"\nChunk {i + 1}")
+        #     # Shows how the ID is structured within chroma (cannot access using any keys)
+        #     print(f"ID: {chunk['metadata']['source']}_{chunk['metadata'].get('section', 'no_section')}_{(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
+        #     print("-" * 40)
+        #     print(f"Source: {chunk['metadata']['source']}")
+        #     print(f"Section: {chunk['metadata']['section']}")
+        #     print(f"Article: {chunk['metadata']['article']}")
+        #     print(f"Chunk ID: {chunk['metadata']['chunk_id']}")
+        #     print(f"Text:\n{chunk['text']}...")
 
 
 if __name__ == "__main__":
