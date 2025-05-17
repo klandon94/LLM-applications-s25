@@ -63,11 +63,6 @@ openai_ef = embedding_functions.OpenAIEmbeddingFunction(
 
 # ========== Helper functions ==========
 
-def unique_id(text):
-    """Generates a safe, unique ID from input text by replacing non-alphanumeric characters."""
-    return re.sub(r'\W+', '_', text)
-
-
 def load_all_pdfs(folder_path: str) -> list[dict]:
     """
     Loads and extracts text from all PDF files in the specified folder. Returns a list of dictionaries with 'text' and 'source' keys.
@@ -153,7 +148,7 @@ def add_content_to_collection(collection, chunks):
         documents=[chunk["text"] for chunk in chunks],
         metadatas=[chunk["metadata"] for chunk in chunks],
         ids = [
-            f"{unique_id(chunk["metadata"]["source"])}_{unique_id(chunk["metadata"].get("section", "no_section"))}_{unique_id(chunk["metadata"].get("article", "no_article"))}_{chunk["metadata"]["chunk_id"]}_{i}"
+            f"{chunk["metadata"]["source"]}_{chunk["metadata"].get("section", "no_section")}_{chunk["metadata"].get("article", "no_article")}_{chunk["metadata"]["chunk_id"]}_{i}"
             for i, chunk in enumerate(chunks)
         ]
     )
@@ -215,7 +210,7 @@ def main():
         for i, chunk in enumerate(chunks[:5]):
             print(f"\nChunk {i + 1}")
             # Shows how the ID is structured within chroma (cannot access using any keys)
-            print(f"ID: {unique_id(chunk['metadata']['source'])}_{unique_id(chunk['metadata'].get('section', 'no_section'))}_{unique_id(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
+            print(f"ID: {chunk['metadata']['source']}_{chunk['metadata'].get('section', 'no_section')}_{(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
             print("-" * 40)
             print(f"Source: {chunk['metadata']['source']}")
             print(f"Section: {chunk['metadata']['section']}")
