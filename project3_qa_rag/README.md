@@ -26,3 +26,14 @@ In order to activate and install the proper requirements for this project:
 
 1) source env/bin/activate
 2) pip install -r requirements.txt
+
+---
+
+## Project Source Files
+
+| File                          | Description                                                  |
+|-------------------------------|--------------------------------------------------------------|
+| `rag_pipeline.py`            | Main script for chunking, embedding, querying, and Streamlit UI |
+| `nfl_rulebook_pdfs/`         | Folder containing source rulebook PDFs                       |
+| `.chroma_persistent_db/`     | Folder created by Chroma for persistent vector storage       |
+| `README.md`                  | This documentation file                                      |
