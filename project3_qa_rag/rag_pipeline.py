@@ -29,6 +29,26 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 MODEL = "gpt-4o-mini"
 PDF_SOURCE = "./nfl_rulebook_pdfs"
 
+SYSTEM_PROMPT = """
+You are a helpful assistant answering questions about the 2024 NFL Rulebook. Please help answer any questions related to
+American Football and the NFL - specifically concerning rules and guidelines.
+
+A question like the following:
+"How many Super Bowl rings have the Kansas City Chiefs won in its team history?"
+Is NOT considered to be in scope because it doesn't have to do with rules and guidelines that are outlined by the rulebook.
+
+If the request is deemed to be out of scope, politely remind the user that you are an assistant whose role is to help answer
+questions about the 2024 NFL Rulebook and cannot answer anything unrelated or out of scope.
+
+If the question is split into multiple portions where one portion is relevant and the other is out of scope, answer the in-scope question
+and ignore the other portion. For example:
+
+"Why did Frodo and Sam simply not fly the eagles into Mordor and save themselves the trouble of walking there,
+and how many penalty yards is an unsportsmanlike conduct?"
+
+In this case, answer the NFL rules related question and ignore the part having to do with the Lord of the Rings.
+"""
+
 ai_client = OpenAI()
 tk_encoding = tiktoken.encoding_for_model(MODEL)
 chroma_client = chromadb.PersistentClient(path=".chroma_persistent_db")
@@ -172,10 +192,9 @@ def main():
         print("Collection already exists. No data was reloaded.")
 
         results = collection.query(
-            query_texts=["What happens when a team commits a foul on 4th down?"],
-            n_results=3
+            query_texts=["What happens when a team commits a penalty during a fumble?"],
+            n_results=2
         )
-
         # View top results
         for doc, meta in zip(results['documents'][0], results['metadatas'][0]):
             print(f"\nSource: {meta['source']}")
@@ -192,16 +211,17 @@ def main():
 
         print(f"Loaded {len(docs)} pdf documents and stored {len(chunks)} chunks.")
 
-        print("\n--- Sample chunks ---")
+        print("\n--- First 5 sample chunks ---")
         for i, chunk in enumerate(chunks[:5]):
             print(f"\nChunk {i + 1}")
-            print(f"ID      : {unique_id(chunk['metadata']['source'])}_{unique_id(chunk['metadata'].get('section', 'no_section'))}_{unique_id(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
+            # Shows how the ID is structured within chroma (cannot access using any keys)
+            print(f"ID: {unique_id(chunk['metadata']['source'])}_{unique_id(chunk['metadata'].get('section', 'no_section'))}_{unique_id(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
             print("-" * 40)
-            print(f"Source   : {chunk['metadata']['source']}")
-            print(f"Section   : {chunk['metadata']['section']}")
-            print(f"Article   : {chunk['metadata']['article']}")
-            print(f"Chunk ID : {chunk['metadata']['chunk_id']}")
-            print(f"Text     :\n{chunk['text']}...")
+            print(f"Source: {chunk['metadata']['source']}")
+            print(f"Section: {chunk['metadata']['section']}")
+            print(f"Article: {chunk['metadata']['article']}")
+            print(f"Chunk ID: {chunk['metadata']['chunk_id']}")
+            print(f"Text:\n{chunk['text']}...")
 
 
 if __name__ == "__main__":
