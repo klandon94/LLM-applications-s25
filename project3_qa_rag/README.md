@@ -20,12 +20,13 @@ The rulebook is semantically chunked by `SECTION` and `ARTICLE`, then embedded a
 
 ## How to Run
 
-### 1. Set up environment
+### 1. Set up virtual environment + install dependencies
 
-In order to activate and install the proper requirements for this project:
-
-1) source env/bin/activate
-2) pip install -r requirements.txt
+``` 
+python -m venv env
+source env/bin/activate 
+pip install -r requirements.txt
+```
 
 ---
 
