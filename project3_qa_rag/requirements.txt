@@ -2,3 +2,5 @@ openai
 chromadb
 tiktoken
 streamlit
+PyMuPDF
+langchain

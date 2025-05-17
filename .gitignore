@@ -117,3 +117,6 @@ dmypy.json
 
 # Macs
 .DS_Store
+
+# ChromaDB
+.chroma*/
