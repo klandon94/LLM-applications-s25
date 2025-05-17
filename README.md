@@ -23,19 +23,3 @@ This project is designed for preprocessing tweets in preparation for natural lan
 In order to execute the processor, run the tweet_processor.py script.
 <br>
 <br>
-
-## LLMs Lab 04 - Prompting with Clear and Precise Instructions
-Author: Kenny Landon
-
-### Objectives
-
-- Prompt your LLM using clear and concise instructions
-- Use the ChatGPT API to access the LLM with python
-- Use delimiters in your prompts to make it clear to the LLM what you need it to analyze
-- Use instructions that specify to the LLM how it should output its answer
-- Ensure the LLM checks its input before responding and responds in a proper way
-- Use few-shot prompting to have the LLM behave as expected
-
-In order to execute the prompter, run the prompter.py script.
-<br>
-<br>
