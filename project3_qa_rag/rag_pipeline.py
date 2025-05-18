@@ -47,7 +47,7 @@ and ignore the other portion. For example:
 "Why did Frodo and Sam simply not fly the eagles into Mordor and save themselves the trouble of walking there,
 and how many penalty yards is an unsportsmanlike conduct?"
 
-In this case, answer the NFL rules related question and ignore the part having to do with the Lord of the Rings.
+In this case, answer the NFL rules related question and ignore the Lord of the Rings portion.
 """
 
 ai_client = OpenAI()
@@ -96,14 +96,14 @@ def chunk_documents(docs: list[dict]) -> list[dict]:
 
     for doc in docs:
         # Splits into sections
-        section_splits = re.split(r'(?=SECTION\s+\d+)', doc["text"])
+        section_splits = re.split(r"(?=SECTION\s+\d+)", doc["text"])
 
         for section_text in section_splits:
             section_text = section_text.strip()
             if not section_text:
                 continue
 
-            section_match = re.match(r'(SECTION\s+\d+)', section_text)
+            section_match = re.match(r"(SECTION\s+\d+)", section_text)
             section_header = section_match.group(1) if section_match else None
 
             # Skips sections with no match or that are just headers
@@ -111,14 +111,14 @@ def chunk_documents(docs: list[dict]) -> list[dict]:
                 continue
 
             # Splits section into articles
-            article_splits = re.split(r'(?=ARTICLE\s+\d+\.)', section_text)
+            article_splits = re.split(r"(?=ARTICLE\s+\d+\.)", section_text)
 
             for article_text in article_splits:
                 article_text = article_text.strip()
                 if not article_text:
                     continue
 
-                article_match = re.match(r'(ARTICLE\s+\d+\.)', article_text)
+                article_match = re.match(r"(ARTICLE\s+\d+\.)", article_text)
                 article_header = article_match.group(1) if article_match else None
 
                 # Skips articles with no match or that are just headers/malformed
@@ -156,7 +156,7 @@ def add_content_to_collection(collection, chunks):
 
 def is_safe(client, user_input: str) -> bool:
     """
-    Calls Moderation API to determine whether user_input should be flagged
+    Calls Moderation API to determine whether user_input should be flagged as inappropriate
     """
     try:
         response = client.moderations.create(
@@ -169,8 +169,8 @@ def is_safe(client, user_input: str) -> bool:
             # Filter and display only the categories that are flagged True
             flagged_categories = [category for category, flagged in dict(result.categories).items() if flagged]
             warning_msg = (
-                "⚠️ Input flagged as unsafe. Please try again.\n"
-                f"Categories flagged: {', '.join(flagged_categories)}"
+                "Input flagged as unsafe. Please try again.\n"
+                f"Categories flagged: {", ".join(flagged_categories)}"
             )
             st.warning(warning_msg)
             return False
@@ -178,12 +178,14 @@ def is_safe(client, user_input: str) -> bool:
             return True
 
     except Exception as e:
-        print(f'⚠️ Moderation API error: {e}')
+        print(f"Moderation API error: {e}")
         return False
 
 
 def get_bot_response(client, user_input: str, conv_hist: list) -> str:
-    """Returns chatbot response"""
+    """
+    Returns chatbot response and adds to the conversation history
+    """
     try:
         conv_hist.append({"role": "user", "content": user_input})
 
@@ -198,7 +200,7 @@ def get_bot_response(client, user_input: str, conv_hist: list) -> str:
         return bot_response
 
     except Exception as e:
-        return f'Error: {e}'
+        return f"Error: {e}"
 
 
 def main():
@@ -210,7 +212,7 @@ def main():
     st.title("🏈 NFL Rulebook Q&A (RAG App)")
 
     if "messages" not in st.session_state:
-        st.session_state.messages = [{'role': 'system', 'content': SYSTEM_PROMPT}]
+        st.session_state.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     try:
         collection = chroma_client.get_collection(name="nfl_rules_collection", embedding_function=openai_ef)
@@ -222,14 +224,14 @@ def main():
         #     n_results=2
         # )
         # # View top results
-        # for doc, meta in zip(results['documents'][0], results['metadatas'][0]):
-        #     print(f"\nSource: {meta['source']}")
-        #     print(f"Section: {meta['section']}")
-        #     print(f"Article: {meta['article']}")
+        # for doc, meta in zip(results["documents"][0], results["metadatas"][0]):
+        #     print(f"\nSource: {meta["source"]}")
+        #     print(f"Section: {meta["section"]}")
+        #     print(f"Article: {meta["article"]}")
         #     print(f"Chunk:\n{doc[:500]}...")
     except:
         with st.spinner("Creating collection and embedding documents..."):
-            collection = chroma_client.create_collection(name='nfl_rules_collection', embedding_function=openai_ef)
+            collection = chroma_client.create_collection(name="nfl_rules_collection", embedding_function=openai_ef)
 
             docs = load_all_pdfs(PDF_SOURCE)
             chunks = chunk_documents(docs)
@@ -238,17 +240,17 @@ def main():
         # Prints after loading pdfs and chunking documents - chatbot user doesn't need to see this
         print(f"Loaded {len(docs)} PDF documents and stored {len(chunks)} chunks.")
 
-        print("\n--- First 5 sample chunks ---")
-        for i, chunk in enumerate(chunks[:5]):
-            print(f"\nChunk {i + 1}")
-            # Shows how the ID is structured within chroma (cannot be accessed usings keys)
-            print(f"ID: {chunk['metadata']['source']}_{chunk['metadata'].get('section', 'no_section')}_{(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
-            print("-" * 40)
-            print(f"Source: {chunk['metadata']['source']}")
-            print(f"Section: {chunk['metadata']['section']}")
-            print(f"Article: {chunk['metadata']['article']}")
-            print(f"Chunk ID: {chunk['metadata']['chunk_id']}")
-            print(f"Text:\n{chunk['text']}...")
+        # print("\n--- First 5 sample chunks ---")
+        # for i, chunk in enumerate(chunks[:5]):
+        #     print(f"\nChunk {i + 1}")
+        #     # Shows how the ID is structured within chroma (cannot be accessed usings keys)
+        #     print(f"ID: {chunk["metadata"]["source"]}_{chunk["metadata"].get("section", "no_section")}_{(chunk["metadata"].get("article", "no_article"))}_{chunk["metadata"]["chunk_id"]}_{i}")
+        #     print("-" * 40)
+        #     print(f"Source: {chunk["metadata"]["source"]}")
+        #     print(f"Section: {chunk["metadata"]["section"]}")
+        #     print(f"Article: {chunk["metadata"]["article"]}")
+        #     print(f"Chunk ID: {chunk["metadata"]["chunk_id"]}")
+        #     print(f"Text:\n{chunk["text"]}...")
 
     for msg in st.session_state.messages:
         if msg["role"] != "system":
