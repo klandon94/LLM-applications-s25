@@ -35,6 +35,12 @@ source env/bin/activate
 pip install -r requirements.txt
 ```
 
+### 2. Run the pipeline file
+
+```
+streamlit run rag_pipeline.py
+```
+
 ---
 
 ## Project Source Files

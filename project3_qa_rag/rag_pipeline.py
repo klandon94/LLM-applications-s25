@@ -121,7 +121,7 @@ def chunk_documents(docs: list[dict]) -> list[dict]:
                 article_match = re.match(r'(ARTICLE\s+\d+\.)', article_text)
                 article_header = article_match.group(1) if article_match else None
 
-                # Skips articles that are just headers or malformed
+                # Skips articles with no match or that are just headers/malformed
                 if not article_header or len(article_text.split()) < 10:
                     continue
 
