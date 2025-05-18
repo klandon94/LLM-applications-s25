@@ -9,6 +9,7 @@ maintain chat history, and visualize chunk similarity
 
 Rule PDFs used:
 * Rule 5 - Players, Substitutes, Equipment, General Rules (6 pages)
+* Rule 8 - Forward Pass, Backward Pass, Fumble (6 pages)
 * Rule 12 - Player Conduct (8 pages)
 * Rule 14 - Penalty Enforcement (6 pages)
 * Rule 16 - Overtime (2 pages)
@@ -189,6 +190,7 @@ def get_bot_response(client, user_input: str, conv_hist: list) -> str:
         completion = client.chat.completions.create(
             model=MODEL,
             messages=conv_hist,
+            temperature=0.3
         )
         bot_response = completion.choices[0].message.content
         conv_hist.append({"role": "assistant", "content": bot_response})
@@ -233,7 +235,20 @@ def main():
             chunks = chunk_documents(docs)
             add_content_to_collection(collection, chunks)
 
-        st.success(f"Loaded {len(docs)} pdf documents and stored {len(chunks)} chunks.")
+        # Prints after loading pdfs and chunking documents - chatbot user doesn't need to see this
+        print(f"Loaded {len(docs)} PDF documents and stored {len(chunks)} chunks.")
+
+        print("\n--- First 5 sample chunks ---")
+        for i, chunk in enumerate(chunks[:5]):
+            print(f"\nChunk {i + 1}")
+            # Shows how the ID is structured within chroma (cannot be accessed usings keys)
+            print(f"ID: {chunk['metadata']['source']}_{chunk['metadata'].get('section', 'no_section')}_{(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
+            print("-" * 40)
+            print(f"Source: {chunk['metadata']['source']}")
+            print(f"Section: {chunk['metadata']['section']}")
+            print(f"Article: {chunk['metadata']['article']}")
+            print(f"Chunk ID: {chunk['metadata']['chunk_id']}")
+            print(f"Text:\n{chunk['text']}...")
 
     for msg in st.session_state.messages:
         if msg["role"] != "system":
@@ -245,18 +260,6 @@ def main():
         st.chat_message("user").markdown(user_input)
         response = get_bot_response(ai_client, user_input, st.session_state.messages)
         st.chat_message("assistant").markdown(response)
-
-        # print("\n--- First 5 sample chunks ---")
-        # for i, chunk in enumerate(chunks[:5]):
-        #     print(f"\nChunk {i + 1}")
-        #     # Shows how the ID is structured within chroma (cannot access using any keys)
-        #     print(f"ID: {chunk['metadata']['source']}_{chunk['metadata'].get('section', 'no_section')}_{(chunk['metadata'].get('article', 'no_article'))}_{chunk['metadata']['chunk_id']}_{i}")
-        #     print("-" * 40)
-        #     print(f"Source: {chunk['metadata']['source']}")
-        #     print(f"Section: {chunk['metadata']['section']}")
-        #     print(f"Article: {chunk['metadata']['article']}")
-        #     print(f"Chunk ID: {chunk['metadata']['chunk_id']}")
-        #     print(f"Text:\n{chunk['text']}...")
 
 
 if __name__ == "__main__":
