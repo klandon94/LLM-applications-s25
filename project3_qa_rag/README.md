@@ -14,7 +14,14 @@ This project implements a Retrieval-Augmented Generation (RAG) system that allow
 - **Streamlit** for the user interface
 - **Plotly** for visualizing chunk relevance
 
-The rulebook is semantically chunked by `SECTION` and `ARTICLE`, then embedded and stored for fast retrieval and question answering.
+5 rules from the rulebook were extracted into individual PDFs, each of which is then semantically chunked by 'SECTION/ARTICLE' and
+then embedded and stored:
+
+- **Rule 5** - Players, Substitutes, Equipment, General Rules (6 pages)
+- **Rule 8** - Forward Pass, Backward Pass, Fumble (6 pages)
+- **Rule 12** - Player Conduct (8 pages)
+- **Rule 14** - Penalty Enforcement (6 pages)
+- **Rule 16** - Overtime (2 pages)
 
 ---
 
