@@ -4,3 +4,5 @@ tiktoken
 streamlit
 PyMuPDF
 langchain
+pandas
+plotly
