@@ -32,6 +32,7 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 MODEL = "gpt-4o-mini"
 PDF_SOURCE = "./nfl_rulebook_pdfs"
 RELEVANCE_THRESHOLD = 0.8
+NUM_CHUNKS = 10
 
 SYSTEM_PROMPT = """
 You are a helpful assistant answering questions about the 2024 NFL Rulebook. Please help answer any questions related to
@@ -246,7 +247,7 @@ def get_llm_response(prompt: str, conv_history: list) -> str:
     except Exception as e:
         return f"Error: {e}"
 
-def retrieve_chunks(query: str, k: int = 3, threshold: float = RELEVANCE_THRESHOLD):
+def retrieve_chunks(query: str, k: int = NUM_CHUNKS, threshold: float = RELEVANCE_THRESHOLD):
     """
     Queries Chroma to retrieve the top-k most similar chunks and determines if any are below the relevance threshold.
     """
@@ -324,13 +325,14 @@ def main():
 
             fig = px.bar(
                 df_chunks,
-                x="chunk_label",
+                x="rank",
                 y="distance",
                 hover_data={"source": True, "preview": True, "distance": ':.6rf'},
-                labels={"chunk_label": "Chunk Identifier", "distance": "Similarity Distance"},
+                labels={"rank": "Chunk Num", "distance": "Similarity Distance"},
                 title="Similarity Distance of Retrieved Chunks"
             )
-            fig.update_layout(hoverlabel_align='left')
+            # Set xaxis_type to category to show all the chunk numbers rather than optimize labeling
+            fig.update_layout(xaxis_type="category", hoverlabel_align="left")
             st.plotly_chart(fig, use_container_width=True)
 
 
