@@ -18,6 +18,8 @@ Rule PDFs used:
 import chromadb
 import tiktoken
 import streamlit as st
+import pandas as pd
+import plotly.express as px
 import fitz # Alias for PyMuPDF
 import os
 import re
@@ -29,25 +31,34 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 MODEL = "gpt-4o-mini"
 PDF_SOURCE = "./nfl_rulebook_pdfs"
+RELEVANCE_THRESHOLD = 0.8
 
 SYSTEM_PROMPT = """
 You are a helpful assistant answering questions about the 2024 NFL Rulebook. Please help answer any questions related to
-American Football and the NFL - specifically concerning rules and guidelines.
+American Football and the NFL - specifically concerning rules and guidelines. However, the only rules that you have knowledge on are:
 
-A question like the following:
-"How many Super Bowl rings have the Kansas City Chiefs won in its team history?"
-Is NOT considered to be in scope because it doesn't have to do with rules and guidelines that are outlined by the rulebook.
+* Rule 5 - Players, Substitutes, Equipment, General Rules
+* Rule 8 - Forward Pass, Backward Pass, Fumble
+* Rule 12 - Player Conduct
+* Rule 14 - Penalty Enforcement
+* Rule 16 - Overtime
 
-If the request is deemed to be out of scope, politely remind the user that you are an assistant whose role is to help answer
-questions about the 2024 NFL Rulebook and cannot answer anything unrelated or out of scope.
+So questions about how fair catches work after punts or on non-player conduct, while having to do with NFL rules, are not within the
+scope of the 5 rules listed above and therefore should not be answered.
 
-If the question is split into multiple portions where one portion is relevant and the other is out of scope, answer the in-scope question
-and ignore the other portion. For example:
+If the request is deemed to be out of scope, remind the user that you are an assistant whose role is to help answer
+questions about the 2024 NFL Rulebook (specifically the 5 rules above - and list them as well) and cannot answer anything unrelated.
 
-"Why did Frodo and Sam simply not fly the eagles into Mordor and save themselves the trouble of walking there,
-and how many penalty yards is an unsportsmanlike conduct?"
+Here are some other examples of completely or partially out-of-scope queries:
 
-In this case, answer the NFL rules related question and ignore the Lord of the Rings portion.
+- "How many Super Bowl rings have the Kansas City Chiefs won in its team history?"
+This is not considered to be in scope because it doesn't concern rules and guidelines that are outlined by the rulebook.
+
+- "Why did Frodo and Sam simply not fly the eagles into Mordor and save themselves the trouble of walking there, and how many penalty
+yards does an unsportsmanlike conduct result in?"
+In this case, just answer the NFL rules related question and ignore the Lord of the Rings portion altogether. Don't speak at all on the
+unrelated part and do not remind the user of your role. ONLY answer the relevant rules related question and do not include anything else
+in the response.
 """
 
 ai_client = OpenAI()
@@ -56,17 +67,20 @@ chroma_client = chromadb.PersistentClient(path=".chroma_persistent_db")
 
 openai_ef = embedding_functions.OpenAIEmbeddingFunction(
                 api_key=ai_client.api_key,
-                # specify text-embedding-3-small
                 model_name="text-embedding-3-small",
-                # specify only 512 dimensions
                 dimensions=512
             )
 
-# ========== Helper functions ==========
+# Initial configuration of Streamlit UI
+st.set_page_config(page_title="NFL Rulebook Q&A", layout="centered")
+st.title("🏈 NFL Rulebook Q&A - A Retrieval Augmented Generation App")
+
+# ========== Collection creation and helper functions ==========
 
 def load_all_pdfs(folder_path: str) -> list[dict]:
     """
-    Loads and extracts text from all PDF files in the specified folder. Returns a list of dictionaries with 'text' and 'source' keys.
+    Loads and extracts text from all PDF files in the specified folder. Returns a list of dictionaries 
+    with 'text' and 'source' keys.
     """
     pdfs = []
     for filename in os.listdir(folder_path):
@@ -80,11 +94,10 @@ def load_all_pdfs(folder_path: str) -> list[dict]:
                 print(f"Could not read {filename}: {e}")
     return pdfs
 
-
 def chunk_documents(docs: list[dict]) -> list[dict]:
     """
-    Splits documents into overlapping chunks of size 750 with metadata. Takes into account SECTION/ARTICLE structure as well. 
-    Returns a list of chunk dictionaries with 'text' and 'metadata'.
+    Splits documents into overlapping chunks of size 750 with metadata. Takes into account SECTION/ARTICLE 
+    structure and returns a list of chunk dictionaries with 'text' and 'metadata'.
     """
     text_splitter = RecursiveCharacterTextSplitter(
         chunk_size=750,
@@ -137,9 +150,7 @@ def chunk_documents(docs: list[dict]) -> list[dict]:
                             "chunk_id": i
                         }
                     })
-
     return all_chunks
-
 
 def add_content_to_collection(collection, chunks):
     """
@@ -149,99 +160,32 @@ def add_content_to_collection(collection, chunks):
         documents=[chunk["text"] for chunk in chunks],
         metadatas=[chunk["metadata"] for chunk in chunks],
         ids = [
-            f"{chunk["metadata"]["source"]}_{chunk["metadata"].get("section", "no_section")}_{chunk["metadata"].get("article", "no_article")}_{chunk["metadata"]["chunk_id"]}_{i}"
+            f"{chunk["metadata"]["source"]}_"
+            f"{chunk["metadata"].get("section", "no_section")}_"
+            f"{chunk["metadata"].get("article", "no_article")}_"
+            f"{chunk["metadata"]["chunk_id"]}_{i}"
             for i, chunk in enumerate(chunks)
         ]
     )
 
-def is_safe(client, user_input: str) -> bool:
-    """
-    Calls Moderation API to determine whether user_input should be flagged as inappropriate
-    """
+# Used so streamlit can reuse the cached collection rather than re-checking for collection during every rerun
+@st.cache_resource
+def get_collection():
     try:
-        response = client.moderations.create(
-                    input=user_input,
-                    model="omni-moderation-latest"
-                )
-        result = response.results[0]
-
-        if result.flagged:
-            # Filter and display only the categories that are flagged True
-            flagged_categories = [category for category, flagged in dict(result.categories).items() if flagged]
-            warning_msg = (
-                "Input flagged as unsafe. Please try again.\n"
-                f"Categories flagged: {", ".join(flagged_categories)}"
-            )
-            st.warning(warning_msg)
-            return False
-        else:
-            return True
-
-    except Exception as e:
-        print(f"Moderation API error: {e}")
-        return False
-
-
-def get_bot_response(client, user_input: str, conv_hist: list) -> str:
-    """
-    Returns chatbot response and adds to the conversation history
-    """
-    try:
-        conv_hist.append({"role": "user", "content": user_input})
-
-        completion = client.chat.completions.create(
-            model=MODEL,
-            messages=conv_hist,
-            temperature=0.3
-        )
-        bot_response = completion.choices[0].message.content
-        conv_hist.append({"role": "assistant", "content": bot_response})
-
-        return bot_response
-
-    except Exception as e:
-        return f"Error: {e}"
-
-
-def main():
-    """
-    Main Streamlit app function handling UI, vector search, prompting, and response rendering.
-    Also handles the creation of the Chroma persistent vector DB collection
-    """
-    st.set_page_config(page_title="NFL Rulebook Q&A", layout="centered")
-    st.title("🏈 NFL Rulebook Q&A (RAG App)")
-
-    if "messages" not in st.session_state:
-        st.session_state.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-
-    try:
-        collection = chroma_client.get_collection(name="nfl_rules_collection", embedding_function=openai_ef)
         print("Collection already exists. No data was reloaded.")
-
-        # NOTE: Testing getting top-k results
-        # results = collection.query(
-        #     query_texts=["What happens when a team commits a penalty during a fumble?"],
-        #     n_results=2
-        # )
-        # # View top results
-        # for doc, meta in zip(results["documents"][0], results["metadatas"][0]):
-        #     print(f"\nSource: {meta["source"]}")
-        #     print(f"Section: {meta["section"]}")
-        #     print(f"Article: {meta["article"]}")
-        #     print(f"Chunk:\n{doc[:500]}...")
+        return chroma_client.get_collection(name="nfl_rules_collection", embedding_function=openai_ef)
     except:
-        with st.spinner("Creating collection and embedding documents..."):
-            collection = chroma_client.create_collection(name="nfl_rules_collection", embedding_function=openai_ef)
+        collection = chroma_client.create_collection(name="nfl_rules_collection", embedding_function=openai_ef)
+        docs = load_all_pdfs(PDF_SOURCE)
+        chunks = chunk_documents(docs)
+        add_content_to_collection(collection, chunks)
 
-            docs = load_all_pdfs(PDF_SOURCE)
-            chunks = chunk_documents(docs)
-            add_content_to_collection(collection, chunks)
-
-        # Prints after loading pdfs and chunking documents - chatbot user doesn't need to see this
+        # Prints after loading pdfs and chunking documents - user doesn't need to see this
         print(f"Loaded {len(docs)} PDF documents and stored {len(chunks)} chunks.")
 
-        # print("\n--- First 5 sample chunks ---")
-        # for i, chunk in enumerate(chunks[:5]):
+        # # Debug printouts to validate chunk structure
+        # print("\n--- First 3 sample chunks ---")
+        # for i, chunk in enumerate(chunks[:3]):
         #     print(f"\nChunk {i + 1}")
         #     # Shows how the ID is structured within chroma (cannot be accessed usings keys)
         #     print(f"ID: {chunk["metadata"]["source"]}_{chunk["metadata"].get("section", "no_section")}_{(chunk["metadata"].get("article", "no_article"))}_{chunk["metadata"]["chunk_id"]}_{i}")
@@ -251,6 +195,83 @@ def main():
         #     print(f"Article: {chunk["metadata"]["article"]}")
         #     print(f"Chunk ID: {chunk["metadata"]["chunk_id"]}")
         #     print(f"Text:\n{chunk["text"]}...")
+        return collection
+
+with st.spinner("Creating collection and embedding documents..."):
+    collection = get_collection()
+
+# ========== LLM related helper functions ==========
+
+def is_safe(client, user_input: str) -> bool:
+    """
+    Calls Moderation API to determine whether user_input should be flagged as inappropriate.
+    """
+    try:
+        response = client.moderations.create(input=user_input, model="omni-moderation-latest")
+        result = response.results[0]
+
+        if result.flagged:
+            # Filters and displays only the categories which are flagged True
+            flagged_categories = [category for category, flagged in dict(result.categories).items() if flagged]
+            st.warning("Input flagged as unsafe. Please try again.\n" + f"Categories flagged: {", ".join(flagged_categories)}")
+            return False
+        else:
+            return True
+
+    except Exception as e:
+        print(f"Moderation API error: {e}")
+        return False
+
+def build_prompt(context_chunks: list[str], question: str) -> str:
+    """
+    Constructs a prompt using retrieved context and the user query
+    """
+    context = "\n\n".join(context_chunks)
+    return f"{SYSTEM_PROMPT}\n\nContext:\n{context}\n\nQuestion:\n{question}"
+
+def get_llm_response(prompt: str) -> str:
+    """
+    Sends prompt to OpenAI LLM and returns the assistant's reply.
+    """
+    try:
+        with st.spinner("Generating response..."):
+            response = ai_client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3  # Keep temperature low because we are priortizing accuracy over creativity
+            )
+        return response.choices[0].message.content
+    except Exception as e:
+        return f"Error: {e}"
+
+def retrieve_chunks(query: str, k: int = 3, threshold: float = RELEVANCE_THRESHOLD):
+    """
+    Queries Chroma to retrieve the top-k most similar chunks and determines if any are below the relevance threshold.
+    """
+    results = collection.query(query_texts=[query], n_results=k, include=["documents", "metadatas", "distances"])
+    retrieved_chunks = []
+    distances = results["distances"][0]
+    is_relevant = any(d < threshold for d in distances)
+
+    for i in range(len(results["documents"][0])):
+        retrieved_chunks.append({
+            "text": results["documents"][0][i],
+            "metadata": results["metadatas"][0][i]
+        })
+
+    return retrieved_chunks, distances, is_relevant
+
+
+def main():
+    """
+    Main Streamlit app that handles UI, vector search, prompting, and response rendering.
+    Also handles the creation of the Chroma persistent vector DB collection
+    """
+    if "messages" not in st.session_state:
+        st.session_state.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     for msg in st.session_state.messages:
         if msg["role"] != "system":
@@ -258,10 +279,30 @@ def main():
                 st.markdown(msg["content"])
 
     user_input = st.chat_input("Ask a question about NFL rules:")
+
     if user_input and is_safe(ai_client, user_input):
         st.chat_message("user").markdown(user_input)
-        response = get_bot_response(ai_client, user_input, st.session_state.messages)
-        st.chat_message("assistant").markdown(response)
+
+        # Retrieves relevant chunks, builds prompt from context and gets model response
+        retrieved_chunks, distances, is_relevant = retrieve_chunks(user_input)
+        context = [chunk["text"] for chunk in retrieved_chunks]
+        prompt = build_prompt(context, user_input)
+        model_response = get_llm_response(prompt)
+
+        # Adds user input and model response to message history
+        st.session_state.messages.append({"role": "user", "content": user_input})
+        st.session_state.messages.append({"role": "assistant", "content": model_response})
+
+        st.chat_message("assistant").markdown(model_response)
+
+        # Only display the retrieved chunks if any meet the relevance threshold
+        if is_relevant:
+            with st.expander("View source chunks used for this response:"):
+                for i, chunk in enumerate(retrieved_chunks):
+                    st.markdown(f"**Chunk {i+1}** -- Chunk ID: `{chunk["metadata"]["chunk_id"]}`")
+                    st.markdown(f"*Source: {chunk["metadata"]["source"]}*")
+                    st.markdown(f"*Segment: {chunk["metadata"]["section"]}, {chunk["metadata"]["article"].rstrip(".")}*")
+                    st.markdown(chunk["text"] + "…")
 
 
 if __name__ == "__main__":
