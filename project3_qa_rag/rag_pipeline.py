@@ -222,25 +222,24 @@ def is_safe(client, user_input: str) -> bool:
         print(f"Moderation API error: {e}")
         return False
 
-def build_prompt(context_chunks: list[str], question: str) -> str:
+def build_prompt(context_chunks: list[str], query: str) -> str:
     """
     Constructs a prompt using retrieved context and the user query
     """
     context = "\n\n".join(context_chunks)
-    return f"{SYSTEM_PROMPT}\n\nContext:\n{context}\n\nQuestion:\n{question}"
+    return f"{SYSTEM_PROMPT}\n\nContext:\n{context}\n\nQuery:\n{query}"
 
-def get_llm_response(prompt: str) -> str:
+def get_llm_response(prompt: str, conv_history: list) -> str:
     """
-    Sends prompt to OpenAI LLM and returns the assistant's reply.
+    Sends RAG prompt to OpenAI LLM and returns the assistant's reply, incorporating
+    with the previous chat history as well.
     """
     try:
         with st.spinner("Generating response..."):
+            full_context = conv_history + [{"role": "user", "content": prompt}]
             response = ai_client.chat.completions.create(
                 model=MODEL,
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt}
-                ],
+                messages=full_context,
                 temperature=0.3  # Keep temperature low because we are priortizing accuracy over creativity
             )
         return response.choices[0].message.content
@@ -283,13 +282,13 @@ def main():
     if user_input and is_safe(ai_client, user_input):
         st.chat_message("user").markdown(user_input)
 
-        # Retrieves relevant chunks, builds prompt from context and gets model response
+        # Retrieves relevant chunks, builds RAG prompt from context within retrieved chunks
         retrieved_chunks, distances, is_relevant = retrieve_chunks(user_input)
         context = [chunk["text"] for chunk in retrieved_chunks]
-        prompt = build_prompt(context, user_input)
-        model_response = get_llm_response(prompt)
+        augmented_prompt = build_prompt(context, user_input)
 
-        # Adds user input and model response to message history
+        # Obtains LLM response and updates session memory
+        model_response = get_llm_response(augmented_prompt, st.session_state.messages)
         st.session_state.messages.append({"role": "user", "content": user_input})
         st.session_state.messages.append({"role": "assistant", "content": model_response})
 
@@ -303,6 +302,36 @@ def main():
                     st.markdown(f"*Source: {chunk["metadata"]["source"]}*")
                     st.markdown(f"*Segment: {chunk["metadata"]["section"]}, {chunk["metadata"]["article"].rstrip(".")}*")
                     st.markdown(chunk["text"] + "…")
+
+            # Visualizes distance scores with Plotly
+            df_chunks = pd.DataFrame([
+                {
+                    "source": chunk["metadata"]["source"],
+                    "section": f"{chunk["metadata"]["section"]}, {chunk["metadata"]["article"].rstrip(".")}",
+                    "preview": chunk["text"][:100].replace("\n", " ") + "...",
+                    "distance": distances[i],
+                }
+                for i, chunk in enumerate(retrieved_chunks)
+            ])
+
+            df_chunks = df_chunks.sort_values(by="distance").reset_index(drop=True)
+            df_chunks["rank"] = df_chunks.index + 1
+            df_chunks["chunk_label"] = [
+                f"{chunk['metadata']['source'].split('_')[0].upper()}"
+                f" ({chunk['metadata']['section']}, {chunk['metadata']['article'].rstrip('.')}, ID {chunk['metadata']['chunk_id']})"
+                for chunk in retrieved_chunks
+            ]
+
+            fig = px.bar(
+                df_chunks,
+                x="chunk_label",
+                y="distance",
+                hover_data={"source": True, "preview": True, "distance": ':.6rf'},
+                labels={"chunk_label": "Chunk Identifier", "distance": "Similarity Distance"},
+                title="Similarity Distance of Retrieved Chunks"
+            )
+            fig.update_layout(hoverlabel_align='left')
+            st.plotly_chart(fig, use_container_width=True)
 
 
 if __name__ == "__main__":
