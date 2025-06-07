@@ -67,18 +67,22 @@ def create_vector_db():
             if val <= 17:
                 action = "hit"
                 reason = f"Soft {val} is too weak; hit."
-            elif val == 18 and dealer in [2,7,8]:
-                action = "stand"
-                reason = "Soft 18 vs 2, 7, 8 is a stand."
-            elif val == 18 and dealer in [3,4,5,6]:
-                action = "double"
-                reason = "Soft 18 vs 3–6 is a double opportunity."
             elif val == 18:
-                action = "hit"
-                reason = "Soft 18 vs strong dealer card; hit."
+                if dealer in [2,3,4,5,6]:
+                    action = "double"
+                    reason = "Soft 18 vs 2–6 is a double opportunity."
+                if dealer in [7,8]:
+                    action = "stand"
+                    reason = "Soft 18 vs 7, 8 is a stand."
+                else:
+                    action = "hit"
+                    reason = "Soft 18 vs strong dealer card; hit."
+            elif val == 19 and dealer == 6:
+                action = "double"
+                reason = "Soft 19 vs 6 is a double opportunity."
             else:
                 action = "stand"
-                reason = "Stand on soft 19+."
+                reason = "Stand on all soft 19s (besides vs 6) and all soft 20s."
 
             desc = f"If you have {hand} and the dealer shows {dealer}, you should {action.upper()} because {reason}"
             docs.append(desc)
