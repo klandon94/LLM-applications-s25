@@ -8,6 +8,7 @@ Tool to estimate expected value (EV) of hitting or standing based on simulated o
 import random
 from game_engine import hand_value
 
+# 3 of the 10s represent Jack, Queen, and King cards
 CARD_VALUES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 10, 11]
 
 def simulate_dealer(dealer_hand):
@@ -85,5 +86,6 @@ def simulate_ev(player_hand, dealer_card, simulations=10000):
     return {"hit": round(ev_hit, 3), "stand": round(ev_stand, 3)}
 
 if __name__ == '__main__':
-    player_hand = [10, 10]
-    print(simulate_ev(player_hand, 6))
+    print(simulate_ev([10, 10], 6))
+
+    print(simulate_ev([11, 8], 10))
