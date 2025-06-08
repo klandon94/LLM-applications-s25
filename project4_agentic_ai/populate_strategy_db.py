@@ -56,7 +56,7 @@ def create_vector_db():
             desc = f"If you have {total} and the dealer shows {dealer}, you should {action.upper()} because {reason}"
             docs.append(desc)
             ids.append(f"hard_{total}_{dealer}")
-            metadatas.append({"type": "hard", "player_total": total, "dealer_card": dealer})
+            metadatas.append({"type": "hard", "player": str(total), "dealer": str(dealer)})
             i += 1
 
     # Soft totals (A2 to A9)
@@ -65,29 +65,37 @@ def create_vector_db():
         for dealer in range(2, 12):
             val = 11 + second_card
             if val <= 17:
-                action = "hit"
-                reason = f"Soft {val} is too weak; hit."
+                if dealer in [4,5,6]:
+                    action = "double"
+                    reason = f"Soft {val} vs {dealer} is a strong double down."
+                else:
+                    action = "hit"
+                    reason = f"Soft {val} is too weak; hit."
             elif val == 18:
                 if dealer in [2,3,4,5,6]:
                     action = "double"
                     reason = "Soft 18 vs 2–6 is a double opportunity."
-                if dealer in [7,8]:
+                elif dealer in [7,8]:
                     action = "stand"
                     reason = "Soft 18 vs 7, 8 is a stand."
                 else:
                     action = "hit"
                     reason = "Soft 18 vs strong dealer card; hit."
-            elif val == 19 and dealer == 6:
-                action = "double"
-                reason = "Soft 19 vs 6 is a double opportunity."
+            elif val == 19:
+                if dealer == 6:
+                    action = "double"
+                    reason = "Soft 19 vs 6 is a double opportunity."
+                else:
+                    action = "stand"
+                    reason = "Stand on all soft 19s (besides vs 6)."
             else:
                 action = "stand"
-                reason = "Stand on all soft 19s (besides vs 6) and all soft 20s."
+                reason = "Stand on all soft 20s."
 
             desc = f"If you have {hand} and the dealer shows {dealer}, you should {action.upper()} because {reason}"
             docs.append(desc)
             ids.append(f"soft_{hand}_{dealer}")
-            metadatas.append({"type": "soft", "player_total": total, "dealer_card": dealer})
+            metadatas.append({"type": "soft", "player": hand, "dealer": str(dealer)})
             i += 1
 
     # Pairs (22 to AA)
@@ -133,7 +141,7 @@ def create_vector_db():
             desc = f"If you have {pair} and the dealer shows {dealer}, you should {action.upper()} because {reason}"
             docs.append(desc)
             ids.append(f"pair_{pair}_{dealer}")
-            metadatas.append({"type": "pair", "player_total": total, "dealer_card": dealer})
+            metadatas.append({"type": "pair", "player": pair, "dealer": str(dealer)})
             i += 1
 
     collection.add(documents=docs, ids=ids, metadatas=metadatas)
