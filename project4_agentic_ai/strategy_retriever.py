@@ -80,30 +80,3 @@ class StrategyRetriever:
             return "stand"
         else:
             return "hit"
-
-    # def query(self, player_hand, dealer_card):
-    #     """
-    #     Queries ChromaDB with player's hand and dealer card. Returns the best strategy action and reason if found.
-
-    #     Args:
-    #         player_hand (str): the player's hand (e.g. "16", "A8", "88")
-    #         dealer_card (str or int): the dealer's upcard (e.g. "10", "A", "2")
-
-    #     Returns:
-    #         dict: {"action": "hit", "reason": "..."} if found, else None
-    #     """
-    #     query = f"What should I do with {player_hand} against dealer {dealer_card}?"
-    #     results = self.collection.query(query_texts=[query], n_results=1)
-    #     if results["documents"]:
-    #         doc = results["documents"][0][0]
-    #         if "should" in doc:
-    #             action = "hit"
-    #             doc_upper = doc.upper()
-    #             if "STAND" in doc_upper:
-    #                 action = "stand"
-    #             elif "DOUBLE" in doc_upper:
-    #                 action = "double"
-    #             elif "SPLIT" in doc_upper:
-    #                 action = "split"
-    #             return {"action": action.lower(), "reason": doc}
-    #     return None
