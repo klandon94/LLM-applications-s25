@@ -138,6 +138,5 @@ else:
 
         st.session_state.game_over = True
 
-
         if st.session_state.game_over:
             st.info("Game over. Press 'New Hand' to play again.")
