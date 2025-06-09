@@ -22,13 +22,6 @@ if "agent" not in st.session_state:
 if "coach_logs" not in st.session_state:
     st.session_state.coach_logs = []
 
-if "player" not in st.session_state or "dealer" not in st.session_state:
-    st.session_state.player = []
-    st.session_state.dealer = []
-    st.session_state.agent_thoughts = []
-    st.session_state.player_standing = False
-    st.session_state.game_over = False
-
 def is_safe(client, user_input: str) -> bool:
     """
     Calls OpenAI Moderation API to determine whether user_input should be flagged.
@@ -77,60 +70,74 @@ if mode == "Coach Mode":
 else:
     st.subheader("Hand Simulation Mode")
     st.markdown("Play a single hand of blackjack. You can ask the agent for advice on your next move. Only hit and stand actions are currently available.")
+    new_hand_clicked = st.button("New Hand")
 
-    if st.button("New Hand"):
+    if "player" not in st.session_state or "dealer" not in st.session_state or new_hand_clicked:
         st.session_state.player = initial_deal()
         st.session_state.dealer = [deal_card()]
         st.session_state.player_standing = False
         st.session_state.game_over = False
         st.session_state.agent_thoughts = []
+        st.session_state.last_result = ""
 
     player = st.session_state.player
     dealer = st.session_state.dealer
 
-    if player and dealer:
-        st.write(f"**Your Hand**: {player} (value: {hand_value(player)})")
-        st.write(f"**Dealer Shows**: {dealer[0]}")
+    st.write(f"**Your Hand**: {player} (value: {hand_value(player)})")
+    st.write(f"**Dealer Shows**: {dealer[0]}")
 
-        if not st.session_state.game_over:
-            if not st.session_state.player_standing:
-                if st.button("Ask Agent for Advice"):
-                    query = f"What should I do with {player} against dealer {dealer[0]}?"
+    if len(player) == 2 and hand_value(player) == 21:
+        st.session_state.game_over = True
+        st.success("Blackjack! Winner winner, chicken dinner.")
+
+    if not st.session_state.game_over:
+        if not st.session_state.player_standing:
+            col1, col2, col3 = st.columns(3)
+
+            with col1:
+                if st.button("Ask Agent for Advice", key="advice"):
+                    query = (f"Which action has better expected value for hand {player} vs dealer {dealer[0]}?")
                     result = st.session_state.agent.run_llm_loop(query)
                     st.session_state.agent_thoughts.append(result)
-                    st.markdown(f"```markdown\n{result}\n```")
+                    st.session_state.last_result = result
 
-                if st.button("Hit"):
-                    player.append(deal_card())
-                    if hand_value(player) > 21:
+            with col2:
+                if st.button("Hit", key="hit"):
+                    st.session_state.player.append(deal_card())
+                    if hand_value(st.session_state.player) > 21:
                         st.session_state.game_over = True
-                        st.error("You busted! Dealer wins.")
+                        st.session_state.last_result = "You busted! Dealer wins."
+                    st.rerun()
 
-                if st.button("Stand"):
+            with col3:
+                if st.button("Stand", key="stand"):
                     st.session_state.player_standing = True
-            else:
-                while hand_value(dealer) < 17:
-                    dealer.append(deal_card())
 
-                p_val = hand_value(player)
-                d_val = hand_value(dealer)
-                st.write(f"**Dealer Final Hand**: {dealer} (value: {d_val})")
+    if st.session_state.last_result:
+        if st.session_state.game_over:
+            st.error(st.session_state.last_result)
+        else:
+            st.markdown("**Agent Response:**")
+            st.markdown(st.session_state.last_result)
 
-                if d_val > 21 or p_val > d_val:
-                    st.success("You win!")
-                elif p_val < d_val:
-                    st.error("Dealer wins.")
-                else:
-                    st.info("Push. It's a tie.")
+    # Dealer logic
+    if st.session_state.player_standing and not st.session_state.game_over:
+        while hand_value(st.session_state.dealer) < 17:
+            st.session_state.dealer.append(deal_card())
 
-                st.session_state.game_over = True
+        p_val = hand_value(st.session_state.player)
+        d_val = hand_value(st.session_state.dealer)
+        st.write(f"**Dealer Final Hand**: {st.session_state.dealer} (value: {d_val})")
 
-        if st.session_state.agent_thoughts:
-            st.markdown("---")
-            st.subheader("Agent Reasoning Log")
-            for i, log in enumerate(st.session_state.agent_thoughts):
-                st.markdown(f"**Step {i+1}:**")
-                st.markdown(f"```markdown\n{log}\n```")
+        if d_val > 21 or p_val > d_val:
+            st.success("You win!")
+        elif p_val < d_val:
+            st.error("Dealer wins.")
+        else:
+            st.info("Push. It's a tie.")
+
+        st.session_state.game_over = True
+
 
         if st.session_state.game_over:
             st.info("Game over. Press 'New Hand' to play again.")
