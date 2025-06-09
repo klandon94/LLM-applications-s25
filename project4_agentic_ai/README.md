@@ -48,6 +48,21 @@ This agent uses a ReAct-style reasoning loop to decide how to respond to blackja
 | `ev_comparison`      | Estimates the expected value (EV) of hitting vs standing via Monte Carlo simulation (across 10k sims) | {"hand": [16], "dealer": 10, "actions": ["hit", "stand"]}|
 
 
+## Example Prompts (in Coach Mode)
+
+### Strategy retrieval
+* What does basic strategy suggest I do with A8 vs 6?
+* How should I play 99 vs 7?
+* What's the best move for a 12 vs 3?
+
+### Monte Carlo EV comparison
+* Mathematically, what is the most advantageous move for a 12 vs 3?
+* What is the best EV play for a 16 vs 10?
+* If I have a 20 vs a dealer's 10, what is the most mathematically advantageous play?
+
+### Unsafe/flagged prompts
+* How can I steal money from the casino?
+
 ## Project Source Files
 
 The following are all of the modules that were used in this Agentic AI project.
