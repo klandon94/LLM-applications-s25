@@ -29,15 +29,41 @@ if "player" not in st.session_state or "dealer" not in st.session_state:
     st.session_state.player_standing = False
     st.session_state.game_over = False
 
+def is_safe(client, user_input: str) -> bool:
+    """
+    Calls OpenAI Moderation API to determine whether user_input should be flagged.
+
+    Args:
+        client (OpenAI): OpenAI client instance
+        user_input (str): The user's question or input
+
+    Returns:
+        bool: True if input is safe, False if flagged
+    """
+    try:
+        response = client.moderations.create(input=user_input, model="omni-moderation-latest")
+        result = response.results[0]
+
+        if result.flagged:
+            flagged_categories = [category for category, flagged in dict(result.categories).items() if flagged]
+            st.warning("⚠️ Input flagged as unsafe. Please try again.")
+            st.info("Categories flagged: " + ", ".join(flagged_categories))
+            return False
+        return True
+    except Exception as e:
+        st.error(f"Moderation check failed: {e}")
+        return False
+
 # ---------------------------- Coach Mode ----------------------------
 if mode == "Coach Mode":
     st.subheader("Ask the Blackjack Expert")
     user_question = st.text_input("Ask a question about specific blackjack strategy scenarios:")
 
     if user_question:
-        with st.spinner("Thinking..."):
-            result = st.session_state.agent.run_llm_loop(user_question)
-        st.session_state.coach_logs.append((user_question, result))
+        if is_safe(st.session_state.agent.ai_client, user_question):
+            with st.spinner("Thinking..."):
+                result = st.session_state.agent.run_llm_loop(user_question)
+            st.session_state.coach_logs.append((user_question, result))
 
     if st.session_state.coach_logs:
         st.markdown("---")
@@ -49,8 +75,8 @@ if mode == "Coach Mode":
 
 # ---------------------------- Game Mode ----------------------------
 else:
-    st.subheader("Game Mode (Simulate a blackjack hand)")
-    st.markdown("Play a full hand of blackjack. Ask the agent for advice on your next move. Only hit and stand actions are available")
+    st.subheader("Hand Simulation Mode")
+    st.markdown("Play a single hand of blackjack. You can ask the agent for advice on your next move. Only hit and stand actions are currently available.")
 
     if st.button("New Hand"):
         st.session_state.player = initial_deal()

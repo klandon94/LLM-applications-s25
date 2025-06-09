@@ -125,6 +125,9 @@ def create_vector_db():
             elif val == 6 and dealer <= 6:
                 action = "split"
                 reason = "Split 6s vs 2–6."
+            elif val == 5:
+                action = "double" if dealer in [2,3,4,5,6,7,8,9] else "hit"
+                reason = "Treat 5-5 as hard 10; do not split. Double vs 2–9, otherwise hit."
             elif val == 4 and dealer in [5,6]:
                 action = "split"
                 reason = "Split 4s vs 5–6."

@@ -11,13 +11,16 @@ from strategy_retriever import StrategyRetriever
 from ev_calculator import simulate_ev
 
 MODEL = "gpt-4o-mini"
-ai_client = OpenAI()
 class BlackjackAgent:
     """
     LLM-powered Blackjack agent that reasons and acts using tool calls.
     Agent chooses between strategy_tool and ev_compare_tool using reasoning.
     """
     def __init__(self):
+        """
+        Initializes the Blackjack agent with its tool functions and prompt instructions.
+        """
+        self.ai_client = OpenAI()
         self.retriever = StrategyRetriever()
         self.tools = {
             "strategy_retrieval": self.strategy_tool,
@@ -55,6 +58,15 @@ Final Answer: [decision or explanation], because [reasoning]
 """
 
     def strategy_tool(self, input_text):
+        """
+        Uses the ChromaDB-backed retriever to return basic strategy advice.
+
+        Args:
+            input_text (str): A string formatted as "PlayerHand vs DealerCard"
+
+        Returns:
+            str: Basic strategy recommendation and rationale, or an error message.
+        """
         parts = input_text.lower().split("vs")
         if len(parts) != 2:
             return "Invalid input format for strategy_tool. Use '[player hand] vs [dealer upcard]'."
@@ -65,6 +77,15 @@ Final Answer: [decision or explanation], because [reasoning]
         return "No strategy found."
 
     def ev_compare_tool(self, input_text):
+        """
+        Runs a Monte Carlo simulation to estimate the EV of actions like hit vs stand.
+
+        Args:
+            input_text (str): A JSON-like string representing hand, dealer card, and actions
+
+        Returns:
+            str: Simulated EVs for each action and the best move, or error explanation
+        """
         try:
             data = eval(input_text)
             hand = data["hand"]
@@ -86,20 +107,25 @@ Final Answer: [decision or explanation], because [reasoning]
             return f"Error parsing input for ev_compare_tool: {e}"
 
     def run_llm_loop(self, user_query):
-        messages = [
-            {"role": "system", "content": "You are a blackjack expert helping decide what move to make."},
-            {"role": "user", "content": user_query},
-            {"role": "user", "content": self.prompt}
-        ]
+        """
+        Orchestrates the full ReAct reasoning loop with the LLM, handling tool selection and final response.
 
+        Args:
+            user_query (str): The user’s natural language input/question
+
+        Returns:
+            str: Agent's complete reasoning trace and final answer
+        """
+        messages = [{"role": "user", "content": user_query}, {"role": "user", "content": self.prompt}]
         trace_log = []  # Captures reasoning steps
 
-        for _ in range(3):  # Up to 3 reasoning steps
+        # Go up to 3 reasoning steps
+        for _ in range(3):
             try:
-                response = ai_client.chat.completions.create(
+                response = self.ai_client.chat.completions.create(
                     model=MODEL,
                     messages=messages,
-                    temperature=0.4
+                    temperature=0.3
                 )
                 content = response.choices[0].message.content.strip()
 
@@ -142,6 +168,15 @@ Final Answer: [decision or explanation], because [reasoning]
         return "\n\n".join(trace_log) + "\n\nError: Agent did not produce a Final Answer after multiple reasoning steps."
 
     def parse_response(self, text):
+        """
+        Extracts the tool action and input fields from a multi-line LLM response.
+
+        Args:
+            text (str): The raw response from the LLM
+
+        Returns:
+            dict: { "action": str or None, "input": str or None }
+        """
         lines = text.strip().split("\n")
         action = input_text = None
         for line in lines:
