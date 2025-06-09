@@ -20,15 +20,15 @@ class BlackjackAgent:
     def __init__(self):
         self.retriever = StrategyRetriever()
         self.tools = {
-            "strategy_tool": self.strategy_tool,
-            "ev_compare_tool": self.ev_compare_tool
+            "strategy_retrieval": self.strategy_tool,
+            "ev_comparison": self.ev_compare_tool
         }
         self.prompt = """
 You are a blackjack strategy expert assistant.
 
 You have access to these tools:
-- strategy_tool: Uses textbook basic strategy. Input format: "A9 vs 2"
-- ev_compare_tool: Simulates expected value of actions. Input format: {"hand": [11, 9], "dealer": 2, "actions": ["hit", "stand"]}
+- strategy_retrieval: Uses textbook basic strategy. Input format: "A9 vs 2"
+- ev_comparison: Simulates expected value of actions. Input format: {"hand": [11, 9], "dealer": 2, "actions": ["hit", "stand"]}
 
 You will receive blackjack strategy questions from users in natural language. These may include:
 - "What’s the correct move with 77 vs 6?"
@@ -94,7 +94,7 @@ Final Answer: [decision or explanation], because [reasoning]
 
         trace_log = []  # Captures reasoning steps
 
-        for _ in range(4):  # Up to 4 reasoning steps
+        for _ in range(3):  # Up to 3 reasoning steps
             try:
                 response = ai_client.chat.completions.create(
                     model=MODEL,
@@ -149,4 +149,4 @@ Final Answer: [decision or explanation], because [reasoning]
                 action = line.split(":", 1)[1].strip()
             elif line.lower().startswith("input:"):
                 input_text = line.split(":", 1)[1].strip()
-        return {"action": action or None, "input": input_text or None}
+        return {"action": action if action else None, "input": input_text if input_text else None}
